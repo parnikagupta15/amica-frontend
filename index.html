@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Amica — Your Daily Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #090d17;
+    --panel: #0d1220;
+    --panel-2: #131a2c;
+    --line: #202a42;
+    --text: #eef1fb;
+    --text-dim: #7c88a8;
+    --sky: #4fd1ff;
+    --amber: #ffb86b;
+    --bot-bubble: #131a2c;
+    --user-bubble: #16233b;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    font-family:'Inter',sans-serif;
+    color:var(--text);
+    background:var(--bg);
+    overflow:hidden;
+  }
+ 
+  /* ---------- Full-screen circuit backdrop ---------- */
+  .circuit{
+    position:fixed;inset:0;z-index:0;
+    background:
+      radial-gradient(700px 500px at 85% -10%, rgba(79,209,255,0.08), transparent 60%),
+      radial-gradient(600px 420px at -10% 100%, rgba(255,184,107,0.06), transparent 60%);
+  }
+  .circuit svg{position:absolute;inset:0;width:100%;height:100%;opacity:0.18;}
+ 
+  /* ---------- App shell: full screen, no card ---------- */
+  .app{
+    position:relative;z-index:1;
+    display:grid;
+    grid-template-columns:300px 1fr;
+    height:100vh;
+    width:100vw;
+    overflow:hidden;
+  }
+ 
+  /* ---------- Sidebar ---------- */
+  .sidebar{
+    background:var(--panel);
+    border-right:1px solid var(--line);
+    padding:32px 22px;
+    display:flex;
+    flex-direction:column;
+    gap:26px;
+    overflow-y:auto;
+  }
+ 
+  .bot-portrait{
+    width:100%;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    text-align:center;
+    gap:10px;
+    padding-bottom:6px;
+    border-bottom:1px solid var(--line);
+  }
+  .bot-portrait svg{width:104px;height:104px;}
+  .bot-portrait h1{font-family:'Manrope',sans-serif;font-size:24px;font-weight:800;margin:4px 0 0;letter-spacing:0.2px;}
+  .bot-portrait p{margin:0;font-size:12px;color:var(--text-dim);letter-spacing:0.06em;text-transform:uppercase;}
+ 
+  .status{
+    display:flex;align-items:center;gap:8px;
+    font-size:12.5px;color:var(--text-dim);
+    padding:10px 13px;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;
+  }
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--sky);box-shadow:0 0 0 0 rgba(79,209,255,0.6);animation:pulse 2s infinite;}
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(79,209,255,0.5);}
+    70%{box-shadow:0 0 0 9px rgba(79,209,255,0);}
+    100%{box-shadow:0 0 0 0 rgba(79,209,255,0);}
+  }
+ 
+  .section-label{font-size:11px;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-dim);margin:4px 0 -10px;font-weight:600;}
+  .quick-actions{display:flex;flex-direction:column;gap:9px;}
+  .chip{
+    text-align:left;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    color:var(--text);
+    padding:12px 14px;
+    border-radius:11px;
+    font-size:13.5px;
+    font-family:'Inter',sans-serif;
+    cursor:pointer;
+    transition:border-color .15s, transform .1s, background .15s;
+    display:flex;align-items:center;gap:10px;
+  }
+  .chip .ic{font-size:16px;}
+  .chip:hover{border-color:var(--sky);background:#17233c;}
+  .chip:active{transform:scale(0.98);}
+ 
+  .footer-note{margin-top:auto;font-size:11.5px;color:var(--text-dim);line-height:1.65;padding-top:14px;border-top:1px solid var(--line);}
+  .footer-note b{color:var(--text);}
+ 
+  /* ---------- Chat area ---------- */
+  .chat{display:flex;flex-direction:column;min-width:0;min-height:0;height:100vh;}
+  .chat-header{
+    padding:26px 40px 22px;
+    border-bottom:1px solid var(--line);
+    display:flex;align-items:baseline;justify-content:space-between;
+  }
+  .chat-header .greeting{font-family:'Manrope',sans-serif;font-size:26px;font-weight:800;}
+  .chat-header .greeting .time-of-day{color:var(--sky);}
+  .chat-header .clock{font-size:13px;color:var(--text-dim);}
+ 
+  .messages{
+    flex:1;
+    min-height:0;
+    overflow-y:auto;
+    padding:28px 40px;
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+    scrollbar-width:thin;
+    scrollbar-color:var(--sky) transparent;
+  }
+  .messages::-webkit-scrollbar{width:10px;}
+  .messages::-webkit-scrollbar-track{background:transparent;}
+  .messages::-webkit-scrollbar-thumb{background:var(--sky);border-radius:8px;opacity:0.6;}
+ 
+  .row{display:flex;gap:12px;max-width:70%;}
+  .row.bot{align-self:flex-start;}
+  .row.user{align-self:flex-end;flex-direction:row-reverse;}
+ 
+  .avatar{width:32px;height:32px;flex-shrink:0;}
+  .avatar.user{
+    width:32px;height:32px;border-radius:50%;
+    background:var(--panel-2);border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Manrope',sans-serif;font-size:12px;font-weight:700;color:var(--text-dim);
+  }
+ 
+  .msg-col{display:flex;flex-direction:column;gap:5px;}
+  .row.user .msg-col{align-items:flex-end;}
+ 
+  .bubble{
+    padding:13px 16px;
+    border-radius:16px;
+    font-size:14.5px;
+    line-height:1.6;
+    white-space:pre-wrap;
+  }
+  .row.bot .bubble{background:var(--bot-bubble);border:1px solid var(--line);border-top-left-radius:4px;}
+  .row.user .bubble{background:var(--user-bubble);border:1px solid #24406b;border-top-right-radius:4px;}
+  .meta{font-size:10.5px;color:var(--text-dim);padding:0 3px;letter-spacing:0.02em;}
+ 
+  .typing{display:flex;gap:4px;padding:6px 3px;}
+  .typing span{width:6px;height:6px;border-radius:50%;background:var(--sky);animation:bounce 1.2s infinite;}
+  .typing span:nth-child(2){animation-delay:.15s;}
+  .typing span:nth-child(3){animation-delay:.3s;}
+  @keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.4;}30%{transform:translateY(-4px);opacity:1;}}
+ 
+  .composer{
+    border-top:1px solid var(--line);
+    padding:20px 40px 28px;
+    display:flex;
+    gap:12px;
+    align-items:center;
+  }
+  .composer input{
+    flex:1;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    color:var(--text);
+    padding:14px 17px;
+    border-radius:13px;
+    font-size:14.5px;
+    font-family:'Inter',sans-serif;
+    outline:none;
+    transition:border-color .15s;
+  }
+  .composer input:focus{border-color:var(--sky);}
+  .composer input::placeholder{color:var(--text-dim);}
+  .composer button{
+    background:var(--sky);
+    color:#062535;
+    border:none;
+    width:48px;height:48px;
+    border-radius:13px;
+    font-size:18px;
+    cursor:pointer;
+    flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;
+    transition:transform .1s, box-shadow .15s;
+  }
+  .composer button:hover{box-shadow:0 0 22px rgba(79,209,255,0.4);}
+  .composer button:active{transform:scale(0.92);}
+  .composer button:disabled{opacity:.5;cursor:not-allowed;box-shadow:none;}
+ 
+  @media (max-width:720px){
+    .app{grid-template-columns:1fr;}
+    .sidebar{display:none;}
+    .chat-header{padding:20px 20px 16px;}
+    .messages{padding:20px;}
+    .composer{padding:16px 20px 22px;}
+  }
+</style>
+</head>
+<body>
+ 
+<div class="circuit">
+  <svg viewBox="0 0 800 800" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <g stroke="#4fd1ff" stroke-width="1" fill="none">
+      <path d="M0 120 H220 V260 H480 V80 H800"/>
+      <path d="M0 420 H160 V520 H360 V620 H800"/>
+      <path d="M0 700 H300 V560 H600 V700 H800"/>
+      <circle cx="220" cy="120" r="4" fill="#4fd1ff" stroke="none"/>
+      <circle cx="480" cy="260" r="4" fill="#4fd1ff" stroke="none"/>
+      <circle cx="160" cy="420" r="4" fill="#ffb86b" stroke="none"/>
+      <circle cx="360" cy="620" r="4" fill="#4fd1ff" stroke="none"/>
+      <circle cx="600" cy="700" r="4" fill="#ffb86b" stroke="none"/>
+    </g>
+  </svg>
+</div>
+ 
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="bot-portrait">
+      <!-- Custom illustrated character: Amica -->
+      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="face" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#16233b"/>
+            <stop offset="100%" stop-color="#0d1220"/>
+          </linearGradient>
+          <radialGradient id="eyeGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#4fd1ff"/>
+            <stop offset="100%" stop-color="#0d1220"/>
+          </radialGradient>
+        </defs>
+        <line x1="60" y1="8" x2="60" y2="22" stroke="#4fd1ff" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="60" cy="8" r="5" fill="#ffb86b"/>
+        <rect x="18" y="20" width="84" height="80" rx="26" fill="url(#face)" stroke="#243258" stroke-width="2"/>
+        <circle cx="44" cy="58" r="9" fill="url(#eyeGlow)"/>
+        <circle cx="76" cy="58" r="9" fill="url(#eyeGlow)"/>
+        <path d="M42 82 Q60 94 78 82" stroke="#4fd1ff" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <rect x="4" y="52" width="10" height="22" rx="5" fill="#16233b" stroke="#243258" stroke-width="2"/>
+        <rect x="106" y="52" width="10" height="22" rx="5" fill="#16233b" stroke="#243258" stroke-width="2"/>
+      </svg>
+      <h1>Amica</h1>
+      <p>Your daily assistant</p>
+    </div>
+ 
+    <div class="status"><span class="dot"></span> Connected &amp; listening</div>
+ 
+    <div class="section-label">Quick actions</div>
+    <div class="quick-actions">
+      <button class="chip" data-msg="Set an alarm for 7 AM"><span class="ic">⏰</span> Set an alarm</button>
+      <button class="chip" data-msg="Add buy groceries to my to-do list"><span class="ic">📝</span> Add a to-do</button>
+      <button class="chip" data-msg="Show my to-do list"><span class="ic">📋</span> Show my list</button>
+      <button class="chip" data-msg="What's the weather in Mumbai?"><span class="ic">🌤️</span> Weather update</button>
+      <button class="chip" data-msg="Tell me a fun fact"><span class="ic">💡</span> Ask something</button>
+    </div>
+ 
+    <div class="footer-note">
+      Powered by <b>Dialogflow ES</b> + a Node.js webhook. Try:
+      <i>"remind me to call mom at 6pm"</i> or <i>"weather in Delhi"</i>.
+    </div>
+  </aside>
+ 
+  <!-- Chat -->
+  <main class="chat">
+    <div class="chat-header">
+      <div class="greeting">Hey there — <span class="time-of-day" id="greetTime"></span></div>
+      <div class="clock" id="clock"></div>
+    </div>
+ 
+    <div class="messages" id="messages"></div>
+ 
+    <div class="composer">
+      <input id="userInput" type="text" placeholder="Ask Amica anything… (e.g. weather in London)" autocomplete="off">
+      <button id="sendBtn" title="Send">➤</button>
+    </div>
+  </main>
+</div>
+ 
+<script>
+  // ---------------------------------------------------------------
+  // CONFIG: point this at your deployed backend (see README).
+  // Locally: http://localhost:3000/api/chat
+  // ---------------------------------------------------------------
+  const BACKEND_URL = "https://amica-chatbot-m2y1.onrender.com/api/chat";
+  const SESSION_ID = "session-" + Math.random().toString(36).slice(2);
+ 
+  const messagesEl = document.getElementById("messages");
+  const input = document.getElementById("userInput");
+  const sendBtn = document.getElementById("sendBtn");
+ 
+  function timeGreeting(){
+    const h = new Date().getHours();
+    if(h < 12) return "good morning";
+    if(h < 17) return "good afternoon";
+    return "good evening";
+  }
+  function tickClock(){
+    document.getElementById("clock").textContent = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  }
+  document.getElementById("greetTime").textContent = timeGreeting();
+  tickClock();
+  setInterval(tickClock, 1000 * 30);
+ 
+  const botAvatarSVG = `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+    <rect x="18" y="20" width="84" height="80" rx="26" fill="#16233b" stroke="#243258" stroke-width="2"/>
+    <circle cx="44" cy="58" r="9" fill="#4fd1ff"/>
+    <circle cx="76" cy="58" r="9" fill="#4fd1ff"/>
+    <path d="M42 82 Q60 94 78 82" stroke="#4fd1ff" stroke-width="3" fill="none" stroke-linecap="round"/>
+  </svg>`;
+ 
+  function addMessage(text, who){
+    const row = document.createElement("div");
+    row.className = "row " + who;
+ 
+    const avatar = document.createElement("div");
+    avatar.className = "avatar " + who;
+    avatar.innerHTML = who === "bot" ? botAvatarSVG : "Y";
+ 
+    const col = document.createElement("div");
+    col.className = "msg-col";
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.textContent = text;
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = who === "user" ? "you" : "amica";
+    col.appendChild(bubble);
+    col.appendChild(meta);
+ 
+    row.appendChild(avatar);
+    row.appendChild(col);
+    messagesEl.appendChild(row);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return row;
+  }
+ 
+  function showTyping(){
+    const row = document.createElement("div");
+    row.className = "row bot";
+    row.id = "typingIndicator";
+    row.innerHTML = '<div class="avatar bot">'+botAvatarSVG+'</div><div class="msg-col"><div class="bubble"><div class="typing"><span></span><span></span><span></span></div></div></div>';
+    messagesEl.appendChild(row);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+  function hideTyping(){
+    const t = document.getElementById("typingIndicator");
+    if(t) t.remove();
+  }
+ 
+  async function sendToBackend(text){
+    try{
+      const res = await fetch(BACKEND_URL, {
+        method: "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({ message: text, sessionId: SESSION_ID })
+      });
+      if(!res.ok) throw new Error("Server error " + res.status);
+      const data = await res.json();
+      return data.reply || "Sorry, I didn't quite get that.";
+    }catch(err){
+      console.error(err);
+      return "⚠️ I can't reach the assistant backend right now. Make sure the server (server.js) is running.";
+    }
+  }
+ 
+  async function handleSend(){
+    const text = input.value.trim();
+    if(!text) return;
+    addMessage(text, "user");
+    input.value = "";
+    sendBtn.disabled = true;
+    showTyping();
+    const reply = await sendToBackend(text);
+    hideTyping();
+    addMessage(reply, "bot");
+    sendBtn.disabled = false;
+  }
+ 
+  sendBtn.addEventListener("click", handleSend);
+  input.addEventListener("keydown", e => { if(e.key === "Enter") handleSend(); });
+ 
+  document.querySelectorAll(".chip").forEach(chip=>{
+    chip.addEventListener("click", ()=>{
+      input.value = chip.dataset.msg;
+      handleSend();
+    });
+  });
+ 
+  // Welcome message
+  addMessage("Hi! I'm Amica, your personal assistant. I can set alarms, manage your to-do list, check the weather, or just chat. Try one of the quick actions on the left, or type below.", "bot");
+</script>
+ 
+</body>
+</html>
+ 
